@@ -1,6 +1,18 @@
 # Optimización de Consultas en Recuperación de Información mediante LLM
 
-Comparación entre métodos clásicos de expansión de consultas (BM25 base + Pseudo-Relevance Feedback) y expansión asistida por Grandes Modelos de Lenguaje (LLM).
+Comparación entre métodos clásicos de expansión de consultas (BM25 base + Pseudo-Relevance Feedback) y expansión asistida por Grandes Modelos de Lenguaje (LLM) condicionada por contexto.
+
+## 📄 Artículo / Paper de Investigación
+
+Todo el desarrollo, diseño experimental y análisis de resultados de este proyecto tienen como documento principal el siguiente artículo académico incluido en el repositorio:
+
+- **Título:** *Retroalimentación por pseudo-relevancia generativa: expansión de consultas basada en LLM contextualizado*
+- **Autor:** Matias Rolon (Departamento de Ciencias Básicas, Universidad Nacional de Luján — `rolon.matias@hotmail.com`)
+- **Acceso directo al documento:** [📥 Leer / Descargar Paper (PDF)](./docs/Retroalimentacion_por_pseudo_relevancia_generativa_Matias_Rolon.pdf)
+
+> **Resumen del estudio:** Se propone y evalúa una variante de retroalimentación por pseudo-relevancia (PRF) que conserva el anclaje en documentos reales de la colección recuperados en una primera pasada de BM25, pero delega la selección de términos de expansión a un modelo de lenguaje (LLM) pasándole dichos pasajes como contexto. El método se evalúa de manera controlada sobre **MS MARCO Passage Ranking** (`dev.small`, 6.980 consultas) frente al PRF clásico (DFR Bo1) en una grilla de 12 configuraciones ($k \in \{3, 5, 10\}$ documentos de retroalimentación $\times$ $m \in \{1, 2, 3, 5\}$ términos de expansión) y a través de 4 modelos generativos (`qwen2.5:3b`, `qwen2.5:7b`, `qwen2.5:14b` y `llama3.1:8b`), analizando efectividad (MRR@10), robustez frente al ruido, filtrado léxico y compromiso costo/beneficio computacional.
+
+---
 
 ## Prerrequisitos
 
@@ -63,6 +75,9 @@ El proyecto trabaja con la colección **MS MARCO Passage Ranking** de Microsoft.
 #### Estructura de carpetas
 
 ```text
+docs/                                     ← documentación y artículo científico
+└── Retroalimentacion_por_pseudo_relevancia_generativa_Matias_Rolon.pdf
+
 data/                                     ← datos de entrada
 ├── collection.tsv                        ← colección de pasajes MS MARCO
 ├── queries.dev.small.tsv                 ← opcional (se descarga automáticamente)
