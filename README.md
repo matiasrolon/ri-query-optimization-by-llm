@@ -1,6 +1,6 @@
 # Optimización de Consultas en Recuperación de Información mediante LLM
 
-Comparación entre métodos clásicos de expansión de consultas (BM25 base y Pseudo-Relevance Feedback) y expansión asistida por Modelos Grandes de Lenguaje (LLM).
+Comparación entre métodos clásicos de expansión de consultas (BM25 base + Pseudo-Relevance Feedback) y expansión asistida por Grandes Modelos de Lenguaje (LLM).
 
 ## Prerrequisitos
 
@@ -40,19 +40,19 @@ python3 --version
 
 ### 3. Colección MS MARCO Passage Ranking
 
-El proyecto trabaja con la colección **MS MARCO Passage Ranking** de Microsoft. Los archivos del conjunto de datos deben descargarse manualmente y colocarse en el directorio `./data/`.
+El proyecto trabaja con la colección **MS MARCO Passage Ranking** de Microsoft. Los archivos del conjunto de datos deben descargarse manualmente y colocarse en la carpeta `./data/`.
 
 🔗 **Descargar desde:** [https://microsoft.github.io/msmarco/Datasets.html](https://microsoft.github.io/msmarco/Datasets.html)
 
 #### Archivos necesarios
 
 
-| Archivo                 | Descripción                                                        | Ubicación esperada            |
-| ----------------------- | ------------------------------------------------------------------- | ------------------------------ |
-| `collection.tsv`        | Colección de ~8.8M pasajes (formato:`pid\tpassage`)                | `./data/collection.tsv`        |
-| `queries.dev.small.tsv` | Consultas de evaluación — partición`dev/small` (6,980 consultas) | `./data/queries.dev.small.tsv` |
-| `qrels.dev.small.tsv`   | Juicios de relevancia — partición`dev/small` (7,437 juicios)      | `./data/qrels.dev.small.tsv`   |
-| `benchmark_summary.csv` | Tabla resumen de corridas para el análisis general multi-corrida   | `./data/benchmark_summary.csv` |
+| Archivo                 | Descripción                                                                                                                                                                                                                                 | Ubicación esperada            |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `collection.tsv`        | Colección de ~8.8M pasajes (formato:`pid\tpassage`)                                                                                                                                                                                         | `./data/collection.tsv`        |
+| `queries.dev.small.tsv` | Consultas de evaluación — partición`dev/small` (6,980 consultas)                                                                                                                                                                          | `./data/queries.dev.small.tsv` |
+| `qrels.dev.small.tsv`   | Juicios de relevancia — partición`dev/small` (7,437 juicios)                                                                                                                                                                               | `./data/qrels.dev.small.tsv`   |
+| `benchmark_summary.csv` | Tabla resumen de corridas para el análisis general multi-corrida, descargada en formato CSV desde[esta planilla de Google Sheets](https://docs.google.com/spreadsheets/d/1Z6t_FHpedmdLYEWAUIugTAgd4gdTPd3SjZ2WCH8VXdQ) (solicitar permisos) | `./data/benchmark_summary.csv` |
 
 > **Nota:**
 > Los archivos de consultas (`queries`) y juicios de relevancia (`qrels`) son **opcionales**. Si no están presentes en `DATA_DIR`, se descargan automáticamente vía `ir_datasets` (`msmarco-passage/dev/small`) la primera vez que se ejecuta la evaluación.
@@ -60,7 +60,7 @@ El proyecto trabaja con la colección **MS MARCO Passage Ranking** de Microsoft.
 > **Importante:**
 > El archivo `collection.tsv` es indispensable para la indexación. Sin él, el programa no puede construir el índice.
 
-#### Estructura de directorios
+#### Estructura de carpetas
 
 ```text
 data/                                     ← datos de entrada
@@ -70,8 +70,8 @@ data/                                     ← datos de entrada
 └── benchmark_summary.csv                 ← tabla resumen de múltiples corridas
 
 output/                                   ← generado automáticamente por el programa
-├── index/                                ← índice invertido construido (PyTerrier / PISA)
-│   └── ...
+├── index/                                ← carpeta del índice invertido construido
+│   └── idx_terrier/                      ← índice Terrier (PyTerrier)
 ├── benchmark.log                         ← registro detallado de la ejecución
 ├── benchmark_results_<timestamp>.csv     ← resultados por consulta de cada corrida
 └── figures/                              ← gráficos (.png) y reportes de análisis
@@ -109,7 +109,7 @@ output/                                   ← generado automáticamente por el p
 
 ```bash
 git clone <url-del-repositorio>
-cd <directorio-del-proyecto>
+cd <carpeta-del-proyecto>
 ```
 
 2. **Crear y activar un entorno virtual:**
@@ -138,10 +138,9 @@ Editar `.env` según sea necesario. Las variables disponibles son:
 
 | Variable          | Descripción                                                       | Valor por defecto |
 | ----------------- | ------------------------------------------------------------------ | ----------------- |
-| `INDEXING_METHOD` | Método de indexación (`pyterrier` o `pisa`)                      | `pyterrier`       |
-| `DATA_DIR`        | Directorio de datos de entrada                                     | `./data`          |
-| `OUTPUT_DIR`      | Directorio de salida para archivos generados                       | `./output`        |
-| `INDEX_DIR`       | Directorio de índices generados                                   | `./output/index`  |
+| `DATA_DIR`        | Carpeta de datos de entrada                                        | `./data`          |
+| `OUTPUT_DIR`      | Carpeta de salida para archivos generados                          | `./output`        |
+| `INDEX_DIR`       | Carpeta de índices generados                                      | `./output/index`  |
 | `SAMPLE_FRACTION` | Fracción de la colección a indexar (0.0 - 1.0)                   | `1.0`             |
 | `FORCE_REINDEX`   | Forzar re-indexación aunque ya exista un índice (`true`/`false`) | `false`           |
 
@@ -163,13 +162,36 @@ Editar `.env` según sea necesario. Las variables disponibles son:
 | `LLM_BASE_URL`   | URL base del servidor LLM (Ollama local u otro proveedor)           | `http://localhost:11434/v1` |
 | `OPENAI_API_KEY` | Clave de API para el proveedor LLM (dejar vacío para Ollama local) | *(vacío)*                  |
 
-## Uso
+## Indexación de la Colección
+
+El módulo `indexing` construye y gestiona el índice invertido sobre la colección MS MARCO (`./data/collection.tsv`, ~8.84M pasajes) utilizando **Terrier IR** (a través de `PyTerrier`) en `output/index/idx_terrier/`, almacenando los metadatos (`docno` y `text`), el lexicón completo y las estadísticas de la colección necesarias tanto para la expansión DFR (`Bo1`/`KL`) en PRF como para la validación de términos contra el lexicón en la expansión con LLM.
+
+### Construcción y reutilización del índice
+
+- **Automática al iniciar:** Al ejecutar `python main.py`, el programa verifica si el índice ya existe en `INDEX_DIR`. Si no existe (o si `FORCE_REINDEX=true` en `.env`), lee `collection.tsv` (respetando la proporción indicada en `SAMPLE_FRACTION`, por ejemplo `1.0` para el 100% de la colección o `0.1` para una muestra del 10%) y construye el índice imprimiendo el tiempo total, cantidad de documentos, términos únicos, tamaño en disco (MB) y rendimiento (`docs/s`).
+
+### Verificación del índice y pruebas de búsqueda
+
+Una vez construido el índice, se pueden inspeccionar sus estadísticas (cantidad de documentos, términos únicos, tokens totales, frecuencia de un término en el lexicón) y probar consultas individuales:
+
+```bash
+# Verificar el índice construido y consultar estadísticas de un término o consulta
+python tests/verify_index.py
+python tests/verify_index.py "machine learning"
+
+# Probar el flujo completo de expansión y búsqueda con LLM para una consulta individual
+python tests/search_query_llm.py "what is machine learning"
+```
+
+---
+
+## Ejecución de la Evaluación (Benchmark)
 
 ```bash
 python main.py
 ```
 
-El programa detecta automáticamente si ya existe un índice construido en disco. Si existe, se reutiliza (a menos que `FORCE_REINDEX=true`).
+El programa detecta automáticamente si ya existe un índice construido en disco. Si existe, se reutiliza sin re-indexar (a menos que `FORCE_REINDEX=true`).
 
 ### Parámetros opcionales
 
@@ -237,7 +259,8 @@ python -m analysis --file "/ruta/a/benchmark_results_<timestamp>.csv"
 
 ### 2. Análisis general multi-corrida (`analyzer_summary`)
 
-Procesa una tabla CSV resumen con múltiples configuraciones de hiperparámetros (`FEEDBACK_DOCS` $\times$ `FEEDBACK_TERMS`, por defecto en `./data/benchmark_summary.csv`) o con múltiples modelos de lenguaje (`./data/benchmark_summary_models.csv`), permitiendo elegir:
+Procesa la tabla CSV resumen exportada desde [la planilla general de resultados (Google Sheets)](https://docs.google.com/spreadsheets/d/1Z6t_FHpedmdLYEWAUIugTAgd4gdTPd3SjZ2WCH8VXdQ/edit) con múltiples configuraciones de hiperparámetros (`FEEDBACK_DOCS` $\times$ `FEEDBACK_TERMS`, por defecto en `./data/benchmark_summary.csv`) o con múltiples modelos de lenguaje (`./data/benchmark_summary_models.csv`), permitiendo elegir:
+
 - **Por qué parámetro discriminar** (`--group-by config` por defecto, o `--group-by model` para discriminar por la columna `LLM Model`).
 - **Qué conjunto de consultas utilizar** (`--queries all` por defecto, o `--queries expanded`).
 
@@ -257,12 +280,12 @@ python -m analysis.analyzer_summary --file data/benchmark_summary_models.csv --g
 #### Parámetros de `analyzer_summary`
 
 
-| Parámetro           | Descripción                                                                                                     | Valor por defecto                                              |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `--file`, `-f`       | Ruta al archivo CSV de resumen general multi-corrida                                                             | `data/benchmark_summary.csv`                                   |
-| `--group-by`, `-g`   | Parámetro por el cual discriminar en los gráficos: `config` (`FEEDBACK_DOCS`/`FEEDBACK_TERMS`) o `model` (`LLM Model`) | `config`                                                       |
-| `--queries`, `-q`    | Conjunto de consultas para calcular MRR@10: `all` (todas las consultas) o `expanded` (solo consultas expandidas) | `all`                                                          |
-| `--output-dir`, `-o` | Directorio de salida para los gráficos y reportes                                                               | `output/figures/summary_all/` (o `summary_expanded/`, `summary_models_all/`, `summary_models_expanded/`) |
+| Parámetro           | Descripción                                                                                                            | Valor por defecto                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `--file`, `-f`       | Ruta al archivo CSV de resumen general multi-corrida                                                                    | `data/benchmark_summary.csv`                                                                             |
+| `--group-by`, `-g`   | Parámetro por el cual discriminar en los gráficos:`config` (`FEEDBACK_DOCS`/`FEEDBACK_TERMS`) o `model` (`LLM Model`) | `config`                                                                                                 |
+| `--queries`, `-q`    | Conjunto de consultas para calcular MRR@10:`all` (todas las consultas) o `expanded` (solo consultas expandidas)         | `all`                                                                                                    |
+| `--output-dir`, `-o` | Carpeta de salida para los gráficos y reportes                                                                         | `output/figures/summary_all/` (o `summary_expanded/`, `summary_models_all/`, `summary_models_expanded/`) |
 
 #### Gráficos y reportes generados (`output/figures/summary_<modo>/`)
 
