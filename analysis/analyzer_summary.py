@@ -120,7 +120,7 @@ class SummaryAnalysisMetrics:
     fb_terms_values: list[int]
     mrr_bm25_baseline: float
     time_bm25_avg_baseline: float
-    best_rag_config: dict[str, Any]
+    best_llm_config: dict[str, Any]
     best_prf_config: dict[str, Any]
     linear_fit_slope_sec_per_doc: float
     linear_fit_intercept_sec: float
@@ -325,14 +325,14 @@ class SummaryBenchmarkAnalyzer:
         fb_terms_values = sorted(df["fb_terms"].unique().tolist())
 
         # Best LLM row
-        best_rag_idx = df["mrr_llm_selected"].idxmax()
-        best_rag_row = df.loc[best_rag_idx]
-        best_rag = {
-            "llm_model": str(best_rag_row["llm_model"]),
-            "fb_docs": int(best_rag_row["fb_docs"]),
-            "fb_terms": int(best_rag_row["fb_terms"]),
-            "mrr": round(float(best_rag_row["mrr_llm_selected"]), 4),
-            "time_avg": round(float(best_rag_row["time_llm_avg"]), 4),
+        best_llm_idx = df["mrr_llm_selected"].idxmax()
+        best_llm_row = df.loc[best_llm_idx]
+        best_llm = {
+            "llm_model": str(best_llm_row["llm_model"]),
+            "fb_docs": int(best_llm_row["fb_docs"]),
+            "fb_terms": int(best_llm_row["fb_terms"]),
+            "mrr": round(float(best_llm_row["mrr_llm_selected"]), 4),
+            "time_avg": round(float(best_llm_row["time_llm_avg"]), 4),
         }
 
         # Best PRF row
@@ -377,7 +377,7 @@ class SummaryBenchmarkAnalyzer:
             fb_terms_values=fb_terms_values,
             mrr_bm25_baseline=round(mrr_bm25_baseline, 4),
             time_bm25_avg_baseline=round(time_bm25_baseline, 4),
-            best_rag_config=best_rag,
+            best_llm_config=best_llm,
             best_prf_config=best_prf,
             linear_fit_slope_sec_per_doc=round(float(slope), 4),
             linear_fit_intercept_sec=round(float(intercept), 4),
@@ -473,10 +473,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  • Modelos LLM               : {metrics.llm_models}")
     print(f"  • Configuraciones (k × m)   : k={metrics.fb_docs_values} × m={metrics.fb_terms_values}")
     print(f"  • Línea base MRR@10 BM25    : {metrics.mrr_bm25_baseline:.4f}")
-    print(f"  • Mejor resultado LLM       : model={metrics.best_rag_config['llm_model']} "
-          f"(k={metrics.best_rag_config['fb_docs']}, m={metrics.best_rag_config['fb_terms']}) → "
-          f"MRR@10={metrics.best_rag_config['mrr']:.4f} "
-          f"({metrics.best_rag_config['time_avg']:.4f} s/query)")
+    print(f"  • Mejor resultado LLM       : model={metrics.best_llm_config['llm_model']} "
+          f"(k={metrics.best_llm_config['fb_docs']}, m={metrics.best_llm_config['fb_terms']}) → "
+          f"MRR@10={metrics.best_llm_config['mrr']:.4f} "
+          f"({metrics.best_llm_config['time_avg']:.4f} s/query)")
     print(f"  • Mejor resultado PRF       : k={metrics.best_prf_config['fb_docs']}, "
           f"m={metrics.best_prf_config['fb_terms']} → "
           f"MRR@10={metrics.best_prf_config['mrr']:.4f} "

@@ -93,7 +93,7 @@ def postprocess_expanded_query(
     """
     Unified post-processing pipeline for expanded queries.
 
-    Applied identically to RAG outputs so that the expanded query always
+    Applied identically to LLM outputs so that the expanded query always
     satisfies the same linguistic constraints.
 
     Steps

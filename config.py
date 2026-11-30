@@ -53,7 +53,7 @@ if EXPANSION_MODEL not in ("bo1", "kl"):
         "Debe ser 'bo1' o 'kl'."
     )
 
-# ─── LLM settings (RAG query expansion) ────────────────────────────────────────
+# ─── LLM settings (LLM query expansion) ────────────────────────────────────────
 # Default: Ollama local con qwen2.5:7b
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:11434/v1")

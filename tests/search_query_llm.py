@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Test the RAG-based query expansion pipeline end-to-end.
+Test the LLM-based query expansion pipeline end-to-end.
 
-Runs a single call to RAGExpander.search(), which internally performs:
+Runs a single call to LLMExpander.search(), which internally performs:
   1. First-pass BM25 retrieval (top-k documents).
   2. LLM reformulation of the query using the retrieved passages.
   3. Second-pass BM25 retrieval with the reformulated query.
@@ -10,8 +10,8 @@ Runs a single call to RAGExpander.search(), which internally performs:
 Per-stage timings are printed by the class itself.
 
 Usage:
-    python search_query_rag.py "what is machine learning"
-    python search_query_rag.py "how does photosynthesis work"
+    python search_query_llm.py "what is machine learning"
+    python search_query_llm.py "how does photosynthesis work"
 """
 
 import os
@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 import pyterrier as pt
 
 import config
-from query_expansion.rag import RAGExpander
+from query_expansion.llm import LLMExpander
 from indexing import get_indexer
 
 # ── Hardcoded display settings ────────────────────────────────────────────
@@ -37,8 +37,8 @@ SHOW_TEXT = False
 
 def main() -> None:
     if len(sys.argv) < 2:
-        print("Uso: python search_query_rag.py <query>")
-        print('Ejemplo: python search_query_rag.py "what is machine learning"')
+        print("Uso: python search_query_llm.py <query>")
+        print('Ejemplo: python search_query_llm.py "what is machine learning"')
         sys.exit(1)
 
     query = " ".join(sys.argv[1:])
@@ -59,17 +59,17 @@ def main() -> None:
     print(f"  LLM_BASE_URL    : {config.LLM_BASE_URL}")
     print()
 
-    # ── Initialize RAGExpander ────────────────────────────────────────────
-    print("🔧 Inicializando RAGExpander...")
+    # ── Initialize LLMExpander ────────────────────────────────────────────
+    print("🔧 Inicializando LLMExpander...")
     t0 = time.time()
     indexer = get_indexer()
-    expander = RAGExpander(indexer=indexer)
+    expander = LLMExpander(indexer=indexer)
     print(f"   Listo en {time.time() - t0:.2f}s")
     print()
 
     # ── Run search() – single call covers expand + retrieval ──────────────
     print("=" * 65)
-    print(f"🔎 Búsqueda RAG para: \"{query}\"")
+    print(f"🔎 Búsqueda LLM para: \"{query}\"")
     print("=" * 65)
 
     t0 = time.time()

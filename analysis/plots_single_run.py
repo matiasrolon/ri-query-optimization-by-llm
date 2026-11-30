@@ -305,22 +305,22 @@ def plot_time_breakdown(
 
     methods = ["PRF", "LLM"]
     t_prf = metrics.timings_prf
-    t_rag = metrics.timings_rag
+    t_llm = metrics.timings_llm
 
     # Raw times in seconds
     times = [
-        [t_prf.first_pass_mean, t_rag.first_pass_mean],
-        [t_prf.text_fetch_mean, t_rag.text_fetch_mean],
-        [t_prf.llm_inference_mean, t_rag.llm_inference_mean],
-        [t_prf.second_pass_mean, t_rag.second_pass_mean]
+        [t_prf.first_pass_mean, t_llm.first_pass_mean],
+        [t_prf.text_fetch_mean, t_llm.text_fetch_mean],
+        [t_prf.llm_inference_mean, t_llm.llm_inference_mean],
+        [t_prf.second_pass_mean, t_llm.second_pass_mean]
     ]
 
     # Percentages
     pcts = [
-        [t_prf.first_pass_pct, t_rag.first_pass_pct],
-        [t_prf.text_fetch_pct, t_rag.text_fetch_pct],
-        [t_prf.llm_inference_pct, t_rag.llm_inference_pct],
-        [t_prf.second_pass_pct, t_rag.second_pass_pct]
+        [t_prf.first_pass_pct, t_llm.first_pass_pct],
+        [t_prf.text_fetch_pct, t_llm.text_fetch_pct],
+        [t_prf.llm_inference_pct, t_llm.llm_inference_pct],
+        [t_prf.second_pass_pct, t_llm.second_pass_pct]
     ]
 
     colors = [
@@ -366,22 +366,22 @@ def plot_time_breakdown(
             )
         bottom_prf += p
 
-    # ── Annotate RAG (x[1]): LLM inside, marginal slices callouts ─────────────
+    # ── Annotate LLM (x[1]): LLM inside, marginal slices callouts ─────────────
     p_llm = pcts[2][1]
-    t_llm = times[2][1]
-    bottom_rag_llm = pcts[0][1] + pcts[1][1]
-    y_llm_center = bottom_rag_llm + p_llm / 2.0
+    t_llm_val = times[2][1]
+    bottom_llm_bar = pcts[0][1] + pcts[1][1]
+    y_llm_center = bottom_llm_bar + p_llm / 2.0
     ax.text(
         x[1], y_llm_center,
-        f"{p_llm:.1f}%\n({_format_time_compact(t_llm)})",
+        f"{p_llm:.1f}%\n({_format_time_compact(t_llm_val)})",
         ha="center", va="center",
         color="white", fontweight="bold", fontsize=7.5
     )
 
-    # Side callouts for RAG marginal phases
+    # Side callouts for LLM marginal phases
     p_sec = pcts[3][1]
     t_sec = times[3][1]
-    y_sec_center = bottom_rag_llm + p_llm + p_sec / 2.0
+    y_sec_center = bottom_llm_bar + p_llm + p_sec / 2.0
     ax.annotate(
         f"2ª: {_format_time_compact(t_sec)}",
         xy=(x[1] + width / 2, y_sec_center),
@@ -402,7 +402,7 @@ def plot_time_breakdown(
 
     # Total time labels above each bar
     total_prf = t_prf.total_time_mean
-    total_rag = t_rag.total_time_mean
+    total_llm = t_llm.total_time_mean
     ax.text(
         x[0], 102.0,
         f"{_format_time_compact(total_prf)}",
@@ -410,7 +410,7 @@ def plot_time_breakdown(
     )
     ax.text(
         x[1], 102.0,
-        f"{_format_time_compact(total_rag)}",
+        f"{_format_time_compact(total_llm)}",
         ha="center", va="bottom", fontsize=8, fontweight="bold", color="#1E293B"
     )
 
@@ -514,15 +514,15 @@ def plot_terms_distribution(
     """
     _apply_plot_style()
     lex = metrics.lexicon
-    rag = analyzer.rag_df
+    llm = analyzer.llm_df
 
     fig, ax = plt.subplots(figsize=(3.4, 2.2))
 
-    if lex.has_term_data and "n_terms_proposed" in rag.columns and "n_terms_kept" in rag.columns:
+    if lex.has_term_data and "n_terms_proposed" in llm.columns and "n_terms_kept" in llm.columns:
         bins = np.arange(0, 7) - 0.5
 
-        proposed = np.clip(rag["n_terms_proposed"].fillna(0), 0, 5)
-        kept = np.clip(rag["n_terms_kept"].fillna(0), 0, 5)
+        proposed = np.clip(llm["n_terms_proposed"].fillna(0), 0, 5)
+        kept = np.clip(llm["n_terms_kept"].fillna(0), 0, 5)
 
         counts_prop, _ = np.histogram(proposed, bins=bins)
         counts_kept, _ = np.histogram(kept, bins=bins)
@@ -683,26 +683,26 @@ def generate_all_plots(
         f.write(f"REPORTE DE ANÁLISIS: {metrics.file_stem}\n")
         f.write("=" * 70 + "\n\n")
         f.write(f"Archivo origen: {metrics.source_file}\n")
-        f.write(f"Consultas totales evaluadas: {metrics.rag_query_count:,}\n")
-        f.write(f"Consultas expandidas RAG: {metrics.rag_expanded_count:,} ({metrics.rag_unexpanded_count:,} sin expandir)\n")
+        f.write(f"Consultas totales evaluadas: {metrics.llm_query_count:,}\n")
+        f.write(f"Consultas expandidas LLM: {metrics.llm_expanded_count:,} ({metrics.llm_unexpanded_count:,} sin expandir)\n")
         f.write(f"Consultas expandidas PRF: {metrics.prf_expanded_count:,} ({metrics.prf_unexpanded_count:,} sin expandir)\n\n")
 
         f.write("── 1. MÉTRICAS DE EFECTIVIDAD (MRR@10) ────────────────────────────────\n")
         if metrics.mrr_bm25_mean > 0:
             f.write(f"  • MRR@10 BM25 Base                            : {metrics.mrr_bm25_mean:.4f}\n")
         f.write("  [A] Con todas las consultas (incluyendo no expandidas):\n")
-        f.write(f"      - MRR@10 RAG (todas)                      : {metrics.mrr_rag_all_mean:.4f} ({metrics.rag_query_count:,} queries)\n")
+        f.write(f"      - MRR@10 LLM (todas)                      : {metrics.mrr_llm_all_mean:.4f} ({metrics.llm_query_count:,} queries)\n")
         f.write(f"      - MRR@10 PRF (todas)                      : {metrics.mrr_prf_all_mean:.4f} ({metrics.prf_query_count:,} queries)\n")
-        f.write(f"      - Diferencia (Δ RAG − PRF)                : {metrics.mrr_diff_all:+.4f} ({metrics.mrr_relative_gain_all_pct:+.2f}% relativo)\n")
-        f.write("  [B] Solo consultas expandidas por RAG/LLM (comparación pareada sobre las mismas consultas):\n")
-        f.write(f"      - MRR@10 RAG (sobre expandidas RAG)       : {metrics.mrr_rag_expanded_mean:.4f} ({metrics.rag_expanded_count:,} queries)\n")
-        f.write(f"      - MRR@10 PRF (sobre expandidas RAG)       : {metrics.mrr_prf_expanded_mean:.4f} ({metrics.rag_expanded_count:,} queries)\n")
-        f.write(f"      - Diferencia (Δ RAG − PRF)                : {metrics.mrr_diff_expanded:+.4f} ({metrics.mrr_relative_gain_expanded_pct:+.2f}% relativo)\n\n")
+        f.write(f"      - Diferencia (Δ LLM − PRF)                : {metrics.mrr_diff_all:+.4f} ({metrics.mrr_relative_gain_all_pct:+.2f}% relativo)\n")
+        f.write("  [B] Solo consultas expandidas por LLM (comparación pareada sobre las mismas consultas):\n")
+        f.write(f"      - MRR@10 LLM (sobre expandidas LLM)       : {metrics.mrr_llm_expanded_mean:.4f} ({metrics.llm_expanded_count:,} queries)\n")
+        f.write(f"      - MRR@10 PRF (sobre expandidas LLM)       : {metrics.mrr_prf_expanded_mean:.4f} ({metrics.llm_expanded_count:,} queries)\n")
+        f.write(f"      - Diferencia (Δ LLM − PRF)                : {metrics.mrr_diff_expanded:+.4f} ({metrics.mrr_relative_gain_expanded_pct:+.2f}% relativo)\n\n")
 
         f.write("── 2. GANANCIAS Y PÉRDIDAS POR CONSULTA ───────────────────────────────\n")
-        f.write(f"  • Consultas Mejoradas (RAG > PRF) : {metrics.gain_loss.improved_count:,} ({metrics.gain_loss.improved_pct:.2f}%)\n")
-        f.write(f"  • Consultas Degradadas (RAG < PRF): {metrics.gain_loss.degraded_count:,} ({metrics.gain_loss.degraded_pct:.2f}%)\n")
-        f.write(f"  • Consultas Neutras (RAG == PRF)  : {metrics.gain_loss.neutral_count:,} ({metrics.gain_loss.neutral_pct:.2f}%)\n")
+        f.write(f"  • Consultas Mejoradas (LLM > PRF) : {metrics.gain_loss.improved_count:,} ({metrics.gain_loss.improved_pct:.2f}%)\n")
+        f.write(f"  • Consultas Degradadas (LLM < PRF): {metrics.gain_loss.degraded_count:,} ({metrics.gain_loss.degraded_pct:.2f}%)\n")
+        f.write(f"  • Consultas Neutras (LLM == PRF)  : {metrics.gain_loss.neutral_count:,} ({metrics.gain_loss.neutral_pct:.2f}%)\n")
         f.write(f"  • Balance Neto                    : {metrics.gain_loss.net_wins:+d} consultas\n")
         f.write(f"  • Δ RR Promedio                   : {metrics.gain_loss.mean_delta:+.4f}\n")
         f.write(f"  • Área Positiva vs Negativa       : {metrics.gain_loss.positive_area:.2f} vs {metrics.gain_loss.negative_area:.2f} (Neta: {metrics.gain_loss.net_area:+.2f})\n\n")
@@ -711,12 +711,12 @@ def generate_all_plots(
         f.write(f"  • TIEMPO PROMEDIO DE INFERENCIA LLM : {metrics.mean_inference_time_seconds:.4f} s\n")
         if metrics.timings_bm25 is not None:
             f.write(f"  • BM25 Tiempo Total / Promedio      : {metrics.timings_bm25.total_time_sum:.1f} s / {metrics.timings_bm25.total_time_mean:.4f} s/query\n")
-        f.write(f"  • RAG Tiempo Total                  : {metrics.timings_rag.total_time_sum:.1f} s\n")
-        f.write(f"  • RAG Tiempo Promedio por Consulta  : {metrics.timings_rag.total_time_mean:.4f} s\n")
-        f.write(f"      - 1ª Pasada (BM25)              : {metrics.timings_rag.first_pass_mean:.4f} s ({metrics.timings_rag.first_pass_pct:.1f}%)\n")
-        f.write(f"      - Text Fetch                    : {metrics.timings_rag.text_fetch_mean:.4f} s ({metrics.timings_rag.text_fetch_pct:.2f}%)\n")
-        f.write(f"      - Inferencia LLM                : {metrics.timings_rag.llm_inference_mean:.4f} s ({metrics.timings_rag.llm_inference_pct:.1f}%)\n")
-        f.write(f"      - 2ª Pasada                     : {metrics.timings_rag.second_pass_mean:.4f} s ({metrics.timings_rag.second_pass_pct:.1f}%)\n")
+        f.write(f"  • LLM Tiempo Total                  : {metrics.timings_llm.total_time_sum:.1f} s\n")
+        f.write(f"  • LLM Tiempo Promedio por Consulta  : {metrics.timings_llm.total_time_mean:.4f} s\n")
+        f.write(f"      - 1ª Pasada (BM25)              : {metrics.timings_llm.first_pass_mean:.4f} s ({metrics.timings_llm.first_pass_pct:.1f}%)\n")
+        f.write(f"      - Text Fetch                    : {metrics.timings_llm.text_fetch_mean:.4f} s ({metrics.timings_llm.text_fetch_pct:.2f}%)\n")
+        f.write(f"      - Inferencia LLM                : {metrics.timings_llm.llm_inference_mean:.4f} s ({metrics.timings_llm.llm_inference_pct:.1f}%)\n")
+        f.write(f"      - 2ª Pasada                     : {metrics.timings_llm.second_pass_mean:.4f} s ({metrics.timings_llm.second_pass_pct:.1f}%)\n")
         f.write(f"  • PRF Tiempo Total                  : {metrics.timings_prf.total_time_sum:.1f} s\n")
         f.write(f"  • PRF Tiempo Promedio por Consulta  : {metrics.timings_prf.total_time_mean:.4f} s\n")
         f.write(f"      - 1ª Pasada                     : {metrics.timings_prf.first_pass_mean:.4f} s ({metrics.timings_prf.first_pass_pct:.1f}%)\n")

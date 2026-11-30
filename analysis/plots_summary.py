@@ -630,11 +630,11 @@ def generate_summary_plots(
 
         f.write("── MEJORES CONFIGURACIONES ──────────────────────────────────────────\n")
         f.write(
-            f"  • Mejor LLM : model={metrics.best_rag_config['llm_model']}, "
-            f"k={metrics.best_rag_config['fb_docs']}, "
-            f"m={metrics.best_rag_config['fb_terms']} → "
-            f"MRR@10={metrics.best_rag_config['mrr']:.4f} "
-            f"({metrics.best_rag_config['time_avg']:.4f} s/query)\n"
+            f"  • Mejor LLM : model={metrics.best_llm_config['llm_model']}, "
+            f"k={metrics.best_llm_config['fb_docs']}, "
+            f"m={metrics.best_llm_config['fb_terms']} → "
+            f"MRR@10={metrics.best_llm_config['mrr']:.4f} "
+            f"({metrics.best_llm_config['time_avg']:.4f} s/query)\n"
         )
         f.write(
             f"  • Mejor PRF : k={metrics.best_prf_config['fb_docs']}, "

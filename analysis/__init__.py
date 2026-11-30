@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Analysis module for query expansion benchmarks (RAG vs PRF).
+Analysis module for query expansion benchmarks (LLM vs PRF).
 
 Provides:
 - Single-run analysis (``analyzer_single_run``, ``plots_single_run``, ``cli_single_run``)

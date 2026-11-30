@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Benchmark module — compares BM25 vs PRF vs RAG query expansion.
+Benchmark module — compares BM25 vs PRF vs LLM query expansion.
 
 Loads development queries from ``queries.dev.small.tsv`` and relevance judgements
 from ``qrels.dev.small.tsv``, then runs the three evaluation arms measuring:
@@ -28,7 +28,7 @@ import config
 from indexing import get_indexer
 from indexing.base import BaseIndexer
 from query_expansion.prf import PRFExpander
-from query_expansion.rag import RAGExpander
+from query_expansion.llm import LLMExpander
 from query_expansion.utils import sanitize_query_str
 
 logger = logging.getLogger(__name__)
@@ -357,18 +357,18 @@ def run_prf_benchmark(
     return results_list
 
 
-def run_rag_benchmark(
+def run_llm_benchmark(
     queries: pd.DataFrame,
     qrels: dict[str, set[str]],
     indexer: BaseIndexer,
     writer: IncrementalCsvWriter | None = None,
 ) -> list[dict]:
     """
-    Run the RAG expansion pipeline over all queries and collect metrics.
+    Run the LLM expansion pipeline over all queries and collect metrics.
 
     Returns a list of dicts, one per query, ready for CSV export.
     """
-    expander = RAGExpander(indexer=indexer, verbose=False)
+    expander = LLMExpander(indexer=indexer, verbose=False)
     results_list: list[dict] = []
     total = len(queries)
 
@@ -377,7 +377,7 @@ def run_rag_benchmark(
         original_query = row["query"]
         relevant = qrels.get(qid, set())
 
-        print(f"  [{i}/{total}] RAG  qid={qid}: \"{original_query}\"")
+        print(f"  [{i}/{total}] LLM  qid={qid}: \"{original_query}\"")
 
         t0 = time.time()
         expanded_query, search_results, timings = expander.expand_and_search(original_query)
@@ -401,7 +401,7 @@ def run_rag_benchmark(
 
         res_dict = {
             "queryid": qid,
-            "method": "rag",
+            "method": "llm",
             "query_original": original_query,
             "query_expanded": expanded_query,
             "q_terms_original": count_terms(original_query),
@@ -425,7 +425,7 @@ def run_rag_benchmark(
             writer.add_result(res_dict)
 
         logger.info(
-            "[RAG] qid=%s | original='%s' | expanded='%s' | attempts=%d | "
+            "[LLM] qid=%s | original='%s' | expanded='%s' | attempts=%d | "
             "MRR@10=%s | time=%.3fs | terms: %d→%d (prop: %d, kept: %d, stop: %d, dup: %d, lex: %d, trunc: %d)",
             qid, original_query, expanded_query, attempts,
             mrr_str, elapsed,
@@ -461,7 +461,7 @@ def export_results(
     Parameters
     ----------
     results : list[dict]
-        Combined list of metric dicts from BM25, PRF, and RAG runs.
+        Combined list of metric dicts from BM25, PRF, and LLM runs.
     output_path : str | None
         Destination CSV path. Defaults to ``config.OUTPUT_DIR/benchmark_results_<timestamp>.csv``.
 
@@ -495,7 +495,7 @@ def run_benchmark(
     offset: int = 0,
 ) -> str:
     """
-    Run the full benchmark: BM25 + PRF + RAG over dev queries, export to CSV.
+    Run the full benchmark: BM25 + PRF + LLM over dev queries, export to CSV.
 
     Parameters
     ----------
@@ -616,51 +616,51 @@ def run_benchmark(
     print(f"   MRR@10 promedio PRF (solo queries expandidas) : {prf_mrr_expanded:.4f}")
     print()
 
-    # Run RAG benchmark
+    # Run LLM benchmark
     print("=" * 65)
-    print("🤖 Ejecutando benchmark RAG...")
+    print("🤖 Ejecutando benchmark LLM...")
     print("=" * 65)
     t0 = time.time()
-    rag_results = run_rag_benchmark(queries_with_qrels, qrels, indexer, writer=csv_writer)
-    rag_time = time.time() - t0
-    n_total_rag = len(rag_results)
-    rag_time_avg = rag_time / n_total_rag if n_total_rag else 0.0
-    rag_all_mrrs = [
-        r["mrr"] for r in rag_results
+    llm_results = run_llm_benchmark(queries_with_qrels, qrels, indexer, writer=csv_writer)
+    llm_time = time.time() - t0
+    n_total_llm = len(llm_results)
+    llm_time_avg = llm_time / n_total_llm if n_total_llm else 0.0
+    llm_all_mrrs = [
+        r["mrr"] for r in llm_results
         if r.get("mrr") is not None and r["mrr"] != "" and not (isinstance(r["mrr"], float) and math.isnan(r["mrr"]))
     ]
-    rag_expanded_mrrs = [
-        r["mrr"] for r in rag_results
+    llm_expanded_mrrs = [
+        r["mrr"] for r in llm_results
         if r.get("n_terms_kept", 0) > 0
         and r.get("mrr") is not None and r["mrr"] != "" and not (isinstance(r["mrr"], float) and math.isnan(r["mrr"]))
     ]
-    rag_expanded_qids = {
+    llm_expanded_qids = {
         str(r["queryid"])
-        for r in rag_results
+        for r in llm_results
         if r.get("n_terms_kept", 0) > 0
         and r.get("mrr") is not None and r["mrr"] != "" and not (isinstance(r["mrr"], float) and math.isnan(r["mrr"]))
     }
-    n_expanded_rag = len(rag_expanded_mrrs)
-    n_unchanged_rag = n_total_rag - n_expanded_rag
-    rag_mrr_all = sum(rag_all_mrrs) / len(rag_all_mrrs) if rag_all_mrrs else 0.0
-    rag_mrr_expanded = sum(rag_expanded_mrrs) / n_expanded_rag if n_expanded_rag else 0.0
+    n_expanded_llm = len(llm_expanded_mrrs)
+    n_unchanged_llm = n_total_llm - n_expanded_llm
+    llm_mrr_all = sum(llm_all_mrrs) / len(llm_all_mrrs) if llm_all_mrrs else 0.0
+    llm_mrr_expanded = sum(llm_expanded_mrrs) / n_expanded_llm if n_expanded_llm else 0.0
 
-    # Compute PRF MRR@10 over the exact same subset of queries expanded by RAG
-    prf_on_rag_expanded_mrrs = [
+    # Compute PRF MRR@10 over the exact same subset of queries expanded by LLM
+    prf_on_llm_expanded_mrrs = [
         r["mrr"] for r in prf_results
-        if str(r["queryid"]) in rag_expanded_qids
+        if str(r["queryid"]) in llm_expanded_qids
         and r.get("mrr") is not None and r["mrr"] != "" and not (isinstance(r["mrr"], float) and math.isnan(r["mrr"]))
     ]
-    prf_mrr_on_rag_expanded = (
-        sum(prf_on_rag_expanded_mrrs) / len(prf_on_rag_expanded_mrrs)
-        if prf_on_rag_expanded_mrrs
+    prf_mrr_on_llm_expanded = (
+        sum(prf_on_llm_expanded_mrrs) / len(prf_on_llm_expanded_mrrs)
+        if prf_on_llm_expanded_mrrs
         else 0.0
     )
 
-    print(f"\n   RAG completado: {n_total_rag} queries en {rag_time:.1f}s (promedio: {rag_time_avg:.4f}s/query)")
-    print(f"   Queries expandidas con éxito : {n_expanded_rag}/{n_total_rag} ({n_unchanged_rag} sin expandir)")
-    print(f"   MRR@10 promedio RAG (todas las consultas)     : {rag_mrr_all:.4f}")
-    print(f"   MRR@10 promedio RAG (solo queries expandidas) : {rag_mrr_expanded:.4f}")
+    print(f"\n   LLM completado: {n_total_llm} queries en {llm_time:.1f}s (promedio: {llm_time_avg:.4f}s/query)")
+    print(f"   Queries expandidas con éxito : {n_expanded_llm}/{n_total_llm} ({n_unchanged_llm} sin expandir)")
+    print(f"   MRR@10 promedio LLM (todas las consultas)     : {llm_mrr_all:.4f}")
+    print(f"   MRR@10 promedio LLM (solo queries expandidas) : {llm_mrr_expanded:.4f}")
     print()
 
     # Ensure all remaining buffered results are flushed to disk
@@ -672,12 +672,12 @@ def run_benchmark(
     print(f"   Queries evaluadas                                    : {len(queries_with_qrels)}")
     print(f"   MRR@10 promedio BM25                                 : {bm25_mrr_avg:.4f}")
     print(f"   MRR@10 promedio PRF (todas las consultas)            : {prf_mrr_all:.4f} ({n_total_prf} queries)")
-    print(f"   MRR@10 promedio RAG (todas las consultas)            : {rag_mrr_all:.4f} ({n_total_rag} queries)")
-    print(f"   MRR@10 promedio PRF (sobre {n_expanded_rag} expandidas por RAG) : {prf_mrr_on_rag_expanded:.4f} ({n_unchanged_rag} sin expandir en RAG excluidas)")
-    print(f"   MRR@10 promedio RAG (sobre {n_expanded_rag} expandidas por RAG) : {rag_mrr_expanded:.4f} ({n_unchanged_rag} sin expandir en RAG excluidas)")
+    print(f"   MRR@10 promedio LLM (todas las consultas)            : {llm_mrr_all:.4f} ({n_total_llm} queries)")
+    print(f"   MRR@10 promedio PRF (sobre {n_expanded_llm} expandidas por LLM) : {prf_mrr_on_llm_expanded:.4f} ({n_unchanged_llm} sin expandir en LLM excluidas)")
+    print(f"   MRR@10 promedio LLM (sobre {n_expanded_llm} expandidas por LLM) : {llm_mrr_expanded:.4f} ({n_unchanged_llm} sin expandir en LLM excluidas)")
     print(f"   Tiempo BM25 (total / promedio por consulta)          : {bm25_time:.1f}s / {bm25_time_avg:.4f}s")
     print(f"   Tiempo PRF  (total / promedio por consulta)          : {prf_time:.1f}s / {prf_time_avg:.4f}s")
-    print(f"   Tiempo RAG  (total / promedio por consulta)          : {rag_time:.1f}s / {rag_time_avg:.4f}s")
+    print(f"   Tiempo LLM  (total / promedio por consulta)          : {llm_time:.1f}s / {llm_time_avg:.4f}s")
     print(f"   CSV exportado a                                      : {output_path}")
     print()
 

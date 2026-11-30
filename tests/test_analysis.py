@@ -20,7 +20,7 @@ def test_analyzer_with_synthetic_data():
     # Create synthetic benchmark DataFrame
     data = {
         "queryid": ["1", "2", "3", "4", "5", "1", "2", "3", "4", "5"],
-        "method": ["rag", "rag", "rag", "rag", "rag", "prf", "prf", "prf", "prf", "prf"],
+        "method": ["llm", "llm", "llm", "llm", "llm", "prf", "prf", "prf", "prf", "prf"],
         "q_terms_original": [4, 5, 3, 4, 6, 4, 5, 3, 4, 6],
         "q_terms_expanded": [6, 7, 4, 5, 8, 6, 7, 4, 5, 8],
         "n_terms_proposed": [3, 4, 2, 2, 5, 0, 0, 0, 0, 0],
@@ -43,7 +43,7 @@ def test_analyzer_with_synthetic_data():
 
         # Check basic counts
         assert metrics.common_query_count == 5
-        assert metrics.rag_query_count == 5
+        assert metrics.llm_query_count == 5
         assert metrics.prf_query_count == 5
 
         # Check gain/loss consistency
@@ -84,7 +84,7 @@ def test_analyzer_with_breakdown_and_unexpanded_queries():
     """Verify analyzer handling of query strings, rejection breakdown, and exclusion of unexpanded queries from MRR."""
     data = {
         "queryid": ["1", "2", "3", "4", "1", "2", "3", "4"],
-        "method": ["rag", "rag", "rag", "rag", "prf", "prf", "prf", "prf"],
+        "method": ["llm", "llm", "llm", "llm", "prf", "prf", "prf", "prf"],
         "query_original": [
             "treating headaches", "prime rate canada", "solar panels", "weather today",
             "treating headaches", "prime rate canada", "solar panels", "weather today"
@@ -112,7 +112,7 @@ def test_analyzer_with_breakdown_and_unexpanded_queries():
         "time_text_fetch": [0.001, 0.001, 0.001, 0.001, 0.0, 0.0, 0.0, 0.0],
         "time_llm": [5.0, 5.1, 4.8, 11.9, 0.0, 0.0, 0.0, 0.0],
         "time_second_pass": [0.069, 0.069, 0.079, 0.069, 0.05, 0.04, 0.07, 0.05],
-        # Query 4 in RAG is unexpanded, so its MRR is empty/NaN (not evaluated)
+        # Query 4 in LLM is unexpanded, so its MRR is empty/NaN (not evaluated)
         "mrr": [1.0, 0.5, 0.25, None, 0.5, 0.5, 0.5, 0.2],
     }
     df = pd.DataFrame(data)
@@ -126,9 +126,9 @@ def test_analyzer_with_breakdown_and_unexpanded_queries():
 
         # Unexpanded query 4 must be excluded from common_query_count and MRR
         assert metrics.common_query_count == 3
-        # Expected RAG MRR: (1.0 + 0.5 + 0.25) / 3 = 0.5833, NOT diluted by query 4
-        expected_rag_mrr = (1.0 + 0.5 + 0.25) / 3
-        assert abs(metrics.mrr_rag_mean - expected_rag_mrr) < 1e-4
+        # Expected LLM MRR: (1.0 + 0.5 + 0.25) / 3 = 0.5833, NOT diluted by query 4
+        expected_llm_mrr = (1.0 + 0.5 + 0.25) / 3
+        assert abs(metrics.mrr_llm_mean - expected_llm_mrr) < 1e-4
 
         # Gain loss: only 3 queries evaluated
         gl = metrics.gain_loss

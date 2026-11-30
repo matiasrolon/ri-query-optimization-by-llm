@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-RAG-based query expansion.
+LLM-based query expansion.
 
 Implements a two-pass retrieval approach where the query reformulation
 step is delegated to a Large Language Model (LLM):
@@ -127,9 +127,9 @@ _SYSTEM_PROMPT_TEMPLATE_MULTI = textwrap.dedent("""\
 """)
 
 
-class RAGExpander:
+class LLMExpander:
     """
-    RAG-based query expander using an LLM.
+    LLM-based query expander using a Large Language Model.
 
     Parameters
     ----------
@@ -204,7 +204,7 @@ class RAGExpander:
 
         if not hasattr(self._indexer, "_index"):
             raise RuntimeError(
-                "RAG con post-procesamiento requiere un TerrierIndexer. "
+                "LLM con post-procesamiento requiere un TerrierIndexer. "
                 "El indexer PISA no está soportado para esta funcionalidad."
             )
 
@@ -319,7 +319,7 @@ class RAGExpander:
 
     def expand(self, query: str) -> str:
         """
-        Expand a single query using RAG-based LLM reformulation.
+        Expand a single query using LLM-based reformulation.
 
         Parameters
         ----------
@@ -336,7 +336,7 @@ class RAGExpander:
 
     def search(self, query: str) -> pd.DataFrame:
         """
-        End-to-end RAG retrieval: first-pass → LLM expansion → second-pass.
+        End-to-end LLM retrieval: first-pass → LLM expansion → second-pass.
 
         Parameters
         ----------
@@ -551,7 +551,7 @@ class RAGExpander:
 
     def search_batch(self, topics: pd.DataFrame) -> pd.DataFrame:
         """
-        Run RAG expansion + retrieval for a batch of queries.
+        Run LLM expansion + retrieval for a batch of queries.
 
         Parameters
         ----------

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Unit tests for query expansion post-processing, rejection breakdown, and RAG retries.
+Unit tests for query expansion post-processing, rejection breakdown, and LLM retries.
 """
 
 import os
@@ -15,7 +15,7 @@ if not pt.started():
     pt.init()
 
 from query_expansion.utils import postprocess_expanded_query, sanitize_query_str
-from query_expansion.rag import RAGExpander
+from query_expansion.llm import LLMExpander
 
 
 class MockLexicon:
@@ -110,9 +110,9 @@ class TestPostprocessExpandedQuery(unittest.TestCase):
         self.assertNotIn("ibuprofen", expanded)
 
 
-class TestRAGExpanderRetry(unittest.TestCase):
-    @patch("query_expansion.rag.get_indexer")
-    def test_rag_expander_retries_and_succeeds(self, mock_get_indexer):
+class TestLLMExpanderRetry(unittest.TestCase):
+    @patch("query_expansion.llm.get_indexer")
+    def test_llm_expander_retries_and_succeeds(self, mock_get_indexer):
         mock_indexer = MagicMock()
         mock_indexer._index = MockIndex({"migrain", "analges"})
         mock_indexer.get_texts.return_value = ["passage about headaches and migraine"]
@@ -129,7 +129,7 @@ class TestRAGExpanderRetry(unittest.TestCase):
         mock_indexer.bm25_retriever.side_effect = [first_pass_mock, second_pass_mock]
         mock_get_indexer.return_value = mock_indexer
 
-        expander = RAGExpander(indexer=mock_indexer, fb_terms=2)
+        expander = LLMExpander(indexer=mock_indexer, fb_terms=2)
 
         # Mock _call_llm:
         # Attempt 1: returns words that will be rejected (e.g. stopword "the", query word "tension")
@@ -144,8 +144,8 @@ class TestRAGExpanderRetry(unittest.TestCase):
         self.assertEqual(timings["n_terms_kept"], 1)
         self.assertIn("migrain", expanded)
 
-    @patch("query_expansion.rag.get_indexer")
-    def test_rag_expander_fallback_after_3_attempts(self, mock_get_indexer):
+    @patch("query_expansion.llm.get_indexer")
+    def test_llm_expander_fallback_after_3_attempts(self, mock_get_indexer):
         mock_indexer = MagicMock()
         mock_indexer._index = MockIndex({"migrain"})
         mock_indexer.get_texts.return_value = ["passage about headaches"]
@@ -162,7 +162,7 @@ class TestRAGExpanderRetry(unittest.TestCase):
         mock_indexer.bm25_retriever.side_effect = [first_pass_mock, second_pass_mock]
         mock_get_indexer.return_value = mock_indexer
 
-        expander = RAGExpander(indexer=mock_indexer, fb_terms=2)
+        expander = LLMExpander(indexer=mock_indexer, fb_terms=2)
 
         # All 3 attempts return non-existent or stopword terms
         expander._call_llm = MagicMock(return_value="the for with")

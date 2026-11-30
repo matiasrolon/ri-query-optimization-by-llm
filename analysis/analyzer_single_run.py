@@ -2,14 +2,14 @@
 """
 Analyzer module for benchmark CSV results.
 
-Processes per-query retrieval metrics and timing breakdowns for PRF vs RAG (LLM),
+Processes per-query retrieval metrics and timing breakdowns for PRF vs LLM,
 extracting gain/loss profiles, time distributions, and lexicon filtering metrics.
 """
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict
 from typing import Any
 import pandas as pd
 import numpy as np
@@ -112,36 +112,36 @@ class AnalysisMetrics:
     source_file: str
     file_stem: str
     total_rows: int
-    rag_query_count: int
+    llm_query_count: int
     prf_query_count: int
     common_query_count: int
     
     # Core highlights
     mean_inference_time_seconds: float
-    mrr_rag_mean: float
+    mrr_llm_mean: float
     mrr_prf_mean: float
     mrr_diff: float
     mrr_relative_gain_pct: float
     
     # Sub-metrics
     gain_loss: GainLossMetrics
-    timings_rag: TimingBreakdown
+    timings_llm: TimingBreakdown
     timings_prf: TimingBreakdown
     lexicon: LexiconFilterMetrics
     attempts: AttemptsMetrics | None = None
 
     # MRR breakdown: all queries (including unexpanded) vs expanded queries only
     mrr_bm25_mean: float = 0.0
-    mrr_rag_all_mean: float = 0.0
-    mrr_rag_expanded_mean: float = 0.0
+    mrr_llm_all_mean: float = 0.0
+    mrr_llm_expanded_mean: float = 0.0
     mrr_prf_all_mean: float = 0.0
     mrr_prf_expanded_mean: float = 0.0
     mrr_diff_all: float = 0.0
     mrr_relative_gain_all_pct: float = 0.0
     mrr_diff_expanded: float = 0.0
     mrr_relative_gain_expanded_pct: float = 0.0
-    rag_expanded_count: int = 0
-    rag_unexpanded_count: int = 0
+    llm_expanded_count: int = 0
+    llm_unexpanded_count: int = 0
     prf_expanded_count: int = 0
     prf_unexpanded_count: int = 0
     timings_bm25: TimingBreakdown | None = None
@@ -163,7 +163,7 @@ class BenchmarkAnalyzer:
         self.file_stem = os.path.splitext(os.path.basename(file_path))[0]
         self._df: pd.DataFrame | None = None
         self._bm25_df: pd.DataFrame | None = None
-        self._rag_df: pd.DataFrame | None = None
+        self._llm_df: pd.DataFrame | None = None
         self._prf_df: pd.DataFrame | None = None
         self._merged_df: pd.DataFrame | None = None
 
@@ -203,20 +203,20 @@ class BenchmarkAnalyzer:
 
         self._df = df
 
-        # Filter BM25, RAG and PRF
+        # Filter BM25, LLM and PRF
         self._bm25_df = df[df["method_norm"] == "bm25"].copy()
-        self._rag_df = df[df["method_norm"] == "rag"].copy()
+        self._llm_df = df[df["method_norm"] == "llm"].copy()
         self._prf_df = df[df["method_norm"].isin(["prf", "prfc", "prf_classic"])].copy()
 
-        if self._rag_df.empty:
-            raise ValueError("No se encontraron registros para el método 'rag' en el archivo.")
+        if self._llm_df.empty:
+            raise ValueError("No se encontraron registros para el método 'llm' en el archivo.")
         if self._prf_df.empty:
             raise ValueError("No se encontraron registros para el método 'prf'/'prfc' en el archivo.")
 
         # Ensure queryid is string
         if not self._bm25_df.empty:
             self._bm25_df["queryid"] = self._bm25_df["queryid"].astype(str)
-        self._rag_df["queryid"] = self._rag_df["queryid"].astype(str)
+        self._llm_df["queryid"] = self._llm_df["queryid"].astype(str)
         self._prf_df["queryid"] = self._prf_df["queryid"].astype(str)
 
         # Build BM25 lookup for queries where mrr was left empty because query stayed unchanged
@@ -225,15 +225,15 @@ class BenchmarkAnalyzer:
             bm25_mrr_map = dict(zip(self._bm25_df["queryid"], self._bm25_df["mrr"]))
 
         # Compute mrr_all (including unexpanded queries) and mrr_expanded (only n_terms_kept > 0)
-        self._rag_df["mrr_all"] = self._rag_df["mrr"].copy()
+        self._llm_df["mrr_all"] = self._llm_df["mrr"].copy()
         if bm25_mrr_map:
-            missing_rag = self._rag_df["mrr_all"].isna()
-            self._rag_df.loc[missing_rag, "mrr_all"] = (
-                self._rag_df.loc[missing_rag, "queryid"].map(bm25_mrr_map)
+            missing_llm = self._llm_df["mrr_all"].isna()
+            self._llm_df.loc[missing_llm, "mrr_all"] = (
+                self._llm_df.loc[missing_llm, "queryid"].map(bm25_mrr_map)
             )
-        self._rag_df["mrr_expanded"] = self._rag_df["mrr_all"].copy()
-        if "n_terms_kept" in self._rag_df.columns:
-            self._rag_df.loc[self._rag_df["n_terms_kept"].fillna(0) <= 0, "mrr_expanded"] = np.nan
+        self._llm_df["mrr_expanded"] = self._llm_df["mrr_all"].copy()
+        if "n_terms_kept" in self._llm_df.columns:
+            self._llm_df.loc[self._llm_df["n_terms_kept"].fillna(0) <= 0, "mrr_expanded"] = np.nan
 
         self._prf_df["mrr_all"] = self._prf_df["mrr"].copy()
         if bm25_mrr_map:
@@ -241,27 +241,27 @@ class BenchmarkAnalyzer:
             self._prf_df.loc[missing_prf, "mrr_all"] = (
                 self._prf_df.loc[missing_prf, "queryid"].map(bm25_mrr_map)
             )
-        # Filter PRF expanded MRR to the exact same queryids that RAG expanded
+        # Filter PRF expanded MRR to the exact same queryids that LLM expanded
         # so both methods are compared over the identical query subset.
-        rag_expanded_qids = set(
-            self._rag_df.loc[self._rag_df["mrr_expanded"].notna(), "queryid"]
+        llm_expanded_qids = set(
+            self._llm_df.loc[self._llm_df["mrr_expanded"].notna(), "queryid"]
         )
         self._prf_df["mrr_expanded"] = self._prf_df["mrr_all"].copy()
-        self._prf_df.loc[~self._prf_df["queryid"].isin(rag_expanded_qids), "mrr_expanded"] = np.nan
+        self._prf_df.loc[~self._prf_df["queryid"].isin(llm_expanded_qids), "mrr_expanded"] = np.nan
 
-        # In RAG, queries where n_terms_kept == 0 stayed as the original query
+        # In LLM, queries where n_terms_kept == 0 stayed as the original query
         # and should be excluded from expanded-only gain/loss evaluation
-        if "n_terms_kept" in self._rag_df.columns:
-            self._rag_df.loc[self._rag_df["n_terms_kept"] == 0, "mrr"] = np.nan
+        if "n_terms_kept" in self._llm_df.columns:
+            self._llm_df.loc[self._llm_df["n_terms_kept"] == 0, "mrr"] = np.nan
 
         # Merge on queryid to compare query by query
         merged = pd.merge(
-            self._rag_df,
+            self._llm_df,
             self._prf_df,
             on="queryid",
-            suffixes=("_rag", "_prf")
+            suffixes=("_llm", "_prf")
         )
-        merged["delta_rr"] = merged["mrr_rag"] - merged["mrr_prf"]
+        merged["delta_rr"] = merged["mrr_llm"] - merged["mrr_prf"]
         self._merged_df = merged
 
         return df
@@ -277,7 +277,7 @@ class BenchmarkAnalyzer:
         delta = valid_merged["delta_rr"]
         total = len(delta)
         if total == 0:
-            raise ValueError("No hay consultas coincidentes entre RAG y PRF con delta_rr válido.")
+            raise ValueError("No hay consultas coincidentes entre LLM y PRF con delta_rr válido.")
 
         eps = 1e-7
         improved = delta > eps
@@ -347,18 +347,18 @@ class BenchmarkAnalyzer:
         )
 
     def compute_lexicon_filter_metrics(self) -> LexiconFilterMetrics:
-        """Compute term filtering, survival, and hallucination metrics for RAG."""
-        if self._rag_df is None:
+        """Compute term filtering, survival, and hallucination metrics for LLM."""
+        if self._llm_df is None:
             self.load_and_preprocess()
 
-        rag = self._rag_df
-        has_data = ("n_terms_proposed" in rag.columns and "n_terms_kept" in rag.columns)
+        llm = self._llm_df
+        has_data = ("n_terms_proposed" in llm.columns and "n_terms_kept" in llm.columns)
 
         if not has_data:
             return LexiconFilterMetrics(
                 has_term_data=False,
-                q_terms_original_mean=float(rag.get("q_terms_original", pd.Series(0.0)).mean()),
-                q_terms_expanded_mean=float(rag.get("q_terms_expanded", pd.Series(0.0)).mean()),
+                q_terms_original_mean=float(llm.get("q_terms_original", pd.Series(0.0)).mean()),
+                q_terms_expanded_mean=float(llm.get("q_terms_expanded", pd.Series(0.0)).mean()),
                 n_terms_proposed_mean=0.0,
                 n_terms_kept_mean=0.0,
                 n_terms_discarded_mean=0.0,
@@ -369,28 +369,28 @@ class BenchmarkAnalyzer:
                 hallucination_rate_pct=0.0,
             )
 
-        orig_mean = float(rag.get("q_terms_original", pd.Series(0.0)).mean())
-        exp_mean = float(rag.get("q_terms_expanded", pd.Series(0.0)).mean())
+        orig_mean = float(llm.get("q_terms_original", pd.Series(0.0)).mean())
+        exp_mean = float(llm.get("q_terms_expanded", pd.Series(0.0)).mean())
 
-        prop_sum = int(rag["n_terms_proposed"].sum())
-        kept_sum = int(rag["n_terms_kept"].sum())
+        prop_sum = int(llm["n_terms_proposed"].sum())
+        kept_sum = int(llm["n_terms_kept"].sum())
         disc_sum = max(0, prop_sum - kept_sum)
 
-        prop_mean = float(rag["n_terms_proposed"].mean())
-        kept_mean = float(rag["n_terms_kept"].mean())
+        prop_mean = float(llm["n_terms_proposed"].mean())
+        kept_mean = float(llm["n_terms_kept"].mean())
         disc_mean = max(0.0, prop_mean - kept_mean)
 
         survival_rate = (kept_sum / prop_sum * 100.0) if prop_sum > 0 else 0.0
         hallucination_rate = (disc_sum / prop_sum * 100.0) if prop_sum > 0 else 0.0
 
         has_breakdown = any(
-            c in rag.columns
+            c in llm.columns
             for c in ["n_rejected_stopword", "n_rejected_duplicate", "n_rejected_lexicon", "n_rejected_truncated"]
         )
-        tot_stop = int(rag["n_rejected_stopword"].sum()) if "n_rejected_stopword" in rag.columns else 0
-        tot_dup = int(rag["n_rejected_duplicate"].sum()) if "n_rejected_duplicate" in rag.columns else 0
-        tot_lex = int(rag["n_rejected_lexicon"].sum()) if "n_rejected_lexicon" in rag.columns else 0
-        tot_trunc = int(rag["n_rejected_truncated"].sum()) if "n_rejected_truncated" in rag.columns else 0
+        tot_stop = int(llm["n_rejected_stopword"].sum()) if "n_rejected_stopword" in llm.columns else 0
+        tot_dup = int(llm["n_rejected_duplicate"].sum()) if "n_rejected_duplicate" in llm.columns else 0
+        tot_lex = int(llm["n_rejected_lexicon"].sum()) if "n_rejected_lexicon" in llm.columns else 0
+        tot_trunc = int(llm["n_rejected_truncated"].sum()) if "n_rejected_truncated" in llm.columns else 0
 
         stop_pct = (tot_stop / prop_sum * 100.0) if prop_sum > 0 else 0.0
         dup_pct = (tot_dup / prop_sum * 100.0) if prop_sum > 0 else 0.0
@@ -425,7 +425,7 @@ class BenchmarkAnalyzer:
         self.load_and_preprocess()
 
         gain_loss = self.compute_gain_loss_metrics()
-        timings_rag = self._compute_timing_breakdown(self._rag_df, "RAG (LLM)")
+        timings_llm = self._compute_timing_breakdown(self._llm_df, "LLM")
         timings_prf = self._compute_timing_breakdown(self._prf_df, "PRF")
         timings_bm25 = (
             self._compute_timing_breakdown(self._bm25_df, "BM25")
@@ -441,33 +441,33 @@ class BenchmarkAnalyzer:
             else 0.0
         )
 
-        rag_all_s = self._rag_df["mrr_all"].dropna()
-        rag_exp_s = self._rag_df["mrr_expanded"].dropna()
+        llm_all_s = self._llm_df["mrr_all"].dropna()
+        llm_exp_s = self._llm_df["mrr_expanded"].dropna()
         prf_all_s = self._prf_df["mrr_all"].dropna()
         prf_exp_s = self._prf_df["mrr_expanded"].dropna()
 
-        mrr_rag_all = float(rag_all_s.mean()) if not rag_all_s.empty else 0.0
-        mrr_rag_exp = float(rag_exp_s.mean()) if not rag_exp_s.empty else 0.0
+        mrr_llm_all = float(llm_all_s.mean()) if not llm_all_s.empty else 0.0
+        mrr_llm_exp = float(llm_exp_s.mean()) if not llm_exp_s.empty else 0.0
         mrr_prf_all = float(prf_all_s.mean()) if not prf_all_s.empty else 0.0
         mrr_prf_exp = float(prf_exp_s.mean()) if not prf_exp_s.empty else 0.0
 
-        rag_exp_count = int(len(rag_exp_s))
-        rag_unexp_count = int(len(self._rag_df) - rag_exp_count)
+        llm_exp_count = int(len(llm_exp_s))
+        llm_unexp_count = int(len(self._llm_df) - llm_exp_count)
         if "n_terms_kept" in self._prf_df.columns:
             prf_exp_count = int((self._prf_df["n_terms_kept"].fillna(0) > 0).sum())
         else:
             prf_exp_count = int(len(prf_exp_s))
         prf_unexp_count = int(len(self._prf_df) - prf_exp_count)
 
-        mrr_diff_all = mrr_rag_all - mrr_prf_all
+        mrr_diff_all = mrr_llm_all - mrr_prf_all
         mrr_gain_all_pct = (mrr_diff_all / mrr_prf_all * 100.0) if mrr_prf_all > 0 else 0.0
 
-        mrr_diff_exp = mrr_rag_exp - mrr_prf_exp
+        mrr_diff_exp = mrr_llm_exp - mrr_prf_exp
         mrr_gain_exp_pct = (mrr_diff_exp / mrr_prf_exp * 100.0) if mrr_prf_exp > 0 else 0.0
 
-        mrr_rag = mrr_rag_exp
+        mrr_llm = mrr_llm_exp
         mrr_prf = mrr_prf_exp
-        mrr_diff = mrr_rag - mrr_prf
+        mrr_diff = mrr_llm - mrr_prf
         mrr_gain_pct = ((mrr_diff) / mrr_prf * 100.0) if mrr_prf > 0 else 0.0
 
         valid_common = len(self._merged_df.dropna(subset=["delta_rr"])) if self._merged_df is not None else 0
@@ -476,30 +476,30 @@ class BenchmarkAnalyzer:
             source_file=self.file_path,
             file_stem=self.file_stem,
             total_rows=len(self._df),
-            rag_query_count=len(self._rag_df),
+            llm_query_count=len(self._llm_df),
             prf_query_count=len(self._prf_df),
             common_query_count=valid_common,
-            mean_inference_time_seconds=timings_rag.llm_inference_mean,
-            mrr_rag_mean=round(mrr_rag, 4),
+            mean_inference_time_seconds=timings_llm.llm_inference_mean,
+            mrr_llm_mean=round(mrr_llm, 4),
             mrr_prf_mean=round(mrr_prf, 4),
             mrr_diff=round(mrr_diff, 4),
             mrr_relative_gain_pct=round(mrr_gain_pct, 2),
             gain_loss=gain_loss,
-            timings_rag=timings_rag,
+            timings_llm=timings_llm,
             timings_prf=timings_prf,
             lexicon=lexicon,
             attempts=attempts,
             mrr_bm25_mean=round(mrr_bm25, 4),
-            mrr_rag_all_mean=round(mrr_rag_all, 4),
-            mrr_rag_expanded_mean=round(mrr_rag_exp, 4),
+            mrr_llm_all_mean=round(mrr_llm_all, 4),
+            mrr_llm_expanded_mean=round(mrr_llm_exp, 4),
             mrr_prf_all_mean=round(mrr_prf_all, 4),
             mrr_prf_expanded_mean=round(mrr_prf_exp, 4),
             mrr_diff_all=round(mrr_diff_all, 4),
             mrr_relative_gain_all_pct=round(mrr_gain_all_pct, 2),
             mrr_diff_expanded=round(mrr_diff_exp, 4),
             mrr_relative_gain_expanded_pct=round(mrr_gain_exp_pct, 2),
-            rag_expanded_count=rag_exp_count,
-            rag_unexpanded_count=rag_unexp_count,
+            llm_expanded_count=llm_exp_count,
+            llm_unexpanded_count=llm_unexp_count,
             prf_expanded_count=prf_exp_count,
             prf_unexpanded_count=prf_unexp_count,
             timings_bm25=timings_bm25,
@@ -507,13 +507,13 @@ class BenchmarkAnalyzer:
 
     def compute_attempts_metrics(self) -> AttemptsMetrics:
         """Compute distribution of LLM attempts and timeouts."""
-        rag = self._rag_df
-        if rag is None or rag.empty:
+        llm = self._llm_df
+        if llm is None or llm.empty:
             return AttemptsMetrics(0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0)
 
         # Determine attempts per query
-        if "llm_attempts" in rag.columns and rag["llm_attempts"].notna().any() and (rag["llm_attempts"] > 0).any():
-            attempts_series = rag["llm_attempts"].fillna(1).astype(int)
+        if "llm_attempts" in llm.columns and llm["llm_attempts"].notna().any() and (llm["llm_attempts"] > 0).any():
+            attempts_series = llm["llm_attempts"].fillna(1).astype(int)
         else:
             # Infer for benchmark datasets that did not record llm_attempts explicitly
             def _infer(row: pd.Series) -> int:
@@ -533,15 +533,15 @@ class BenchmarkAnalyzer:
                 else:
                     return 3
 
-            attempts_series = rag.apply(_infer, axis=1)
+            attempts_series = llm.apply(_infer, axis=1)
 
-        total = len(rag)
+        total = len(llm)
         c0 = int((attempts_series == 0).sum())
         c1 = int((attempts_series == 1).sum())
         c2 = int((attempts_series == 2).sum())
 
         mask_3 = attempts_series >= 3
-        kept_col = rag["n_terms_kept"] if "n_terms_kept" in rag.columns else pd.Series(1, index=rag.index)
+        kept_col = llm["n_terms_kept"] if "n_terms_kept" in llm.columns else pd.Series(1, index=llm.index)
         c3_succ = int((mask_3 & (kept_col > 0)).sum())
         c3_fail = int((mask_3 & (kept_col == 0)).sum())
         c3 = c3_succ + c3_fail
@@ -554,13 +554,13 @@ class BenchmarkAnalyzer:
 
         # Timeouts: requests exceeding 120s
         timeout_threshold = 120.0
-        timeouts = int((rag["time_seconds"] >= timeout_threshold).sum()) if "time_seconds" in rag.columns else 0
+        timeouts = int((llm["time_seconds"] >= timeout_threshold).sum()) if "time_seconds" in llm.columns else 0
         timeout_pct = (timeouts / total * 100.0) if total > 0 else 0.0
 
-        time_col = "time_llm" if "time_llm" in rag.columns else "time_seconds"
-        t1 = float(rag[attempts_series == 1][time_col].mean()) if c1 > 0 else 0.0
-        t2 = float(rag[attempts_series == 2][time_col].mean()) if c2 > 0 else 0.0
-        t3 = float(rag[attempts_series >= 3][time_col].mean()) if c3 > 0 else 0.0
+        time_col = "time_llm" if "time_llm" in llm.columns else "time_seconds"
+        t1 = float(llm[attempts_series == 1][time_col].mean()) if c1 > 0 else 0.0
+        t2 = float(llm[attempts_series == 2][time_col].mean()) if c2 > 0 else 0.0
+        t3 = float(llm[attempts_series >= 3][time_col].mean()) if c3 > 0 else 0.0
 
         return AttemptsMetrics(
             total_queries=total,
@@ -589,10 +589,10 @@ class BenchmarkAnalyzer:
         return self._merged_df
 
     @property
-    def rag_df(self) -> pd.DataFrame:
-        if self._rag_df is None:
+    def llm_df(self) -> pd.DataFrame:
+        if self._llm_df is None:
             self.load_and_preprocess()
-        return self._rag_df
+        return self._llm_df
 
     @property
     def prf_df(self) -> pd.DataFrame:

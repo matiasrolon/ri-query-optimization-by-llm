@@ -19,7 +19,7 @@ from analysis.plots_single_run import generate_all_plots
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Analizador de resultados de benchmarks de Recuperación de Información (RAG vs PRF)"
+        description="Analizador de resultados de benchmarks de Recuperación de Información (LLM vs PRF)"
     )
     parser.add_argument(
         "--file", "-f",
@@ -62,26 +62,26 @@ def main() -> int:
     print("\n" + "─" * 70)
     print(" 📈 RESUMEN DE RESULTADOS")
     print("─" * 70)
-    print(f"  • Consultas totales evaluadas         : {metrics.rag_query_count:,}")
-    print(f"  • Consultas expandidas RAG            : {metrics.rag_expanded_count:,} ({metrics.rag_unexpanded_count:,} sin expandir)")
+    print(f"  • Consultas totales evaluadas         : {metrics.llm_query_count:,}")
+    print(f"  • Consultas expandidas LLM            : {metrics.llm_expanded_count:,} ({metrics.llm_unexpanded_count:,} sin expandir)")
     print(f"  • Consultas expandidas PRF            : {metrics.prf_expanded_count:,} ({metrics.prf_unexpanded_count:,} sin expandir)")
     if metrics.mrr_bm25_mean > 0:
         print(f"  • MRR@10 BM25 Base                    : {metrics.mrr_bm25_mean:.4f}")
     print()
     print("  MRR@10 (Todas las consultas, incluyendo sin expandir):")
-    print(f"    - MRR@10 RAG (todas)                : {metrics.mrr_rag_all_mean:.4f} ({metrics.rag_query_count:,} queries)")
+    print(f"    - MRR@10 LLM (todas)                : {metrics.mrr_llm_all_mean:.4f} ({metrics.llm_query_count:,} queries)")
     print(f"    - MRR@10 PRF (todas)                : {metrics.mrr_prf_all_mean:.4f} ({metrics.prf_query_count:,} queries)")
-    print(f"    - Diferencia neta (RAG − PRF)       : {metrics.mrr_diff_all:+.4f} ({metrics.mrr_relative_gain_all_pct:+.2f}%)")
+    print(f"    - Diferencia neta (LLM − PRF)       : {metrics.mrr_diff_all:+.4f} ({metrics.mrr_relative_gain_all_pct:+.2f}%)")
     print()
-    print("  MRR@10 (Solo consultas expandidas por RAG/LLM, excluyendo sin cambios):")
-    print(f"    - MRR@10 RAG (sobre expandidas RAG) : {metrics.mrr_rag_expanded_mean:.4f} ({metrics.rag_expanded_count:,} queries)")
-    print(f"    - MRR@10 PRF (sobre expandidas RAG) : {metrics.mrr_prf_expanded_mean:.4f} ({metrics.rag_expanded_count:,} queries)")
-    print(f"    - Diferencia neta (RAG − PRF)       : {metrics.mrr_diff_expanded:+.4f} ({metrics.mrr_relative_gain_expanded_pct:+.2f}%)")
+    print("  MRR@10 (Solo consultas expandidas por LLM, excluyendo sin cambios):")
+    print(f"    - MRR@10 LLM (sobre expandidas LLM) : {metrics.mrr_llm_expanded_mean:.4f} ({metrics.llm_expanded_count:,} queries)")
+    print(f"    - MRR@10 PRF (sobre expandidas LLM) : {metrics.mrr_prf_expanded_mean:.4f} ({metrics.llm_expanded_count:,} queries)")
+    print(f"    - Diferencia neta (LLM − PRF)       : {metrics.mrr_diff_expanded:+.4f} ({metrics.mrr_relative_gain_expanded_pct:+.2f}%)")
     print()
     print("  Ganancias y Pérdidas por Consulta:")
-    print(f"    - Mejoradas (RAG > PRF)           : {metrics.gain_loss.improved_count:,} ({metrics.gain_loss.improved_pct:.2f}%)")
-    print(f"    - Neutras   (RAG == PRF)          : {metrics.gain_loss.neutral_count:,} ({metrics.gain_loss.neutral_pct:.2f}%)")
-    print(f"    - Degradadas (RAG < PRF)          : {metrics.gain_loss.degraded_count:,} ({metrics.gain_loss.degraded_pct:.2f}%)")
+    print(f"    - Mejoradas (LLM > PRF)           : {metrics.gain_loss.improved_count:,} ({metrics.gain_loss.improved_pct:.2f}%)")
+    print(f"    - Neutras   (LLM == PRF)          : {metrics.gain_loss.neutral_count:,} ({metrics.gain_loss.neutral_pct:.2f}%)")
+    print(f"    - Degradadas (LLM < PRF)          : {metrics.gain_loss.degraded_count:,} ({metrics.gain_loss.degraded_pct:.2f}%)")
     print(f"    - Balance Neto                    : {metrics.gain_loss.net_wins:+d} consultas")
     print()
     print("  Tiempos de Ejecución:")
@@ -89,8 +89,8 @@ def main() -> int:
     if metrics.timings_bm25 is not None:
         print(f"    - Tiempo BM25 (Total / Promedio)   : {metrics.timings_bm25.total_time_sum:.1f} s / {metrics.timings_bm25.total_time_mean:.4f} s/query")
     print(f"    - Tiempo PRF  (Total / Promedio)   : {metrics.timings_prf.total_time_sum:.1f} s / {metrics.timings_prf.total_time_mean:.4f} s/query")
-    print(f"    - Tiempo RAG  (Total / Promedio)   : {metrics.timings_rag.total_time_sum:.1f} s / {metrics.timings_rag.total_time_mean:.4f} s/query")
-    print(f"    - Text Fetch (RAG)                 : {metrics.timings_rag.text_fetch_mean*1000:.2f} ms ({metrics.timings_rag.text_fetch_pct:.2f}% marginal)")
+    print(f"    - Tiempo LLM  (Total / Promedio)   : {metrics.timings_llm.total_time_sum:.1f} s / {metrics.timings_llm.total_time_mean:.4f} s/query")
+    print(f"    - Text Fetch (LLM)                 : {metrics.timings_llm.text_fetch_mean*1000:.2f} ms ({metrics.timings_llm.text_fetch_pct:.2f}% marginal)")
     print()
     if metrics.lexicon.has_term_data:
         print("  Filtrado de Términos / Rechazos del LLM:")
